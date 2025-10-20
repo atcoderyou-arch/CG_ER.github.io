@@ -38,6 +38,8 @@
 #include <sstream>
 #include <queue>
 #include <deque>
+#include <fstream>
+#include <cstdint>
 using namespace std;
 
 void print(){std::cout << '\n'; };
@@ -66,6 +68,9 @@ constexpr int INF = 1000000000LL;
 constexpr int CPU_WEAK = 1;
 constexpr int CPU_STRONG = 99;
 constexpr int MAX_PUT_OX = 6; //delete_mode用 最大put数
+
+//kamachimasashiをxxxxxに書き換える
+const string outFilePath = "C:\\Users\\kamachimasashi\\desktop\\game\\output\\";
 
 //乱数
 std::random_device rnd;
@@ -244,24 +249,101 @@ public:
         return this->players[this->currentPlayerID].cpuStrength;
     }
 
-    //後で実装する
+    //あまり強くない？ -> 
     //勝負中の評価(delete_mode用)
     int evaluate(){
         //敵のマークが２つある場合かつ１つは空(両方とも次は消えない) -1
         //敵のマークが２つある場合(両方とも次は消えない) かつ　次消える自分のマスで３つ揃っている　-10
+        int score = 0;
+        //横
+        for (int start : {0, 3, 6}){
+            int my_next_del_cnt = 0, no_cnt = 0, enemy_next_alive_cnt = 0;
+            for (int i = 0; i < 3; i++){
+                int idx = start + i;
+                //ここの次消えるところがこれで良いかは確認
+                if (this->pieces_[idx] == 1 && isNextDeleteCell(idx)) my_next_del_cnt++;
+                if (this->enemy_pieces_[idx] == 1 && !isNextNextDeleteCell(idx)) enemy_next_alive_cnt++;
+                if (this->pieces_[idx] == 0 && this->enemy_pieces_[idx] == 0) no_cnt++;
+            }
 
-        return 0;
+            //評価計算
+            if (enemy_next_alive_cnt == 2 && my_next_del_cnt == 1) score -= 10;
+            if (enemy_next_alive_cnt == 2 && no_cnt == 0) score -= 1;
+
+        }
+
+        //縦
+        for (int start : {0, 1, 2}){
+            int my_next_del_cnt = 0, no_cnt = 0, enemy_next_alive_cnt = 0;
+            for (int i = 0; i < 3; i++){
+                int idx = start + i * 3;
+                //ここの次消えるところがこれで良いかは確認
+                if (this->pieces_[idx] == 1 && isNextDeleteCell(idx)) my_next_del_cnt++;
+                if (this->enemy_pieces_[idx] == 1 && !isNextNextDeleteCell(idx)) enemy_next_alive_cnt++;
+                if (this->pieces_[idx] == 0 && this->enemy_pieces_[idx] == 0) no_cnt++;
+            }
+
+            //評価計算
+            if (enemy_next_alive_cnt == 2 && my_next_del_cnt == 1) score -= 10;
+            if (enemy_next_alive_cnt == 2 && no_cnt == 0) score -= 1;
+
+        }
+
+
+        //斜め
+        int my_next_del_cnt = 0, no_cnt = 0, enemy_next_alive_cnt = 0;
+        for (int i = 0; i < 3; i++){
+            int idx = 0 + i * 4;
+            //ここの次消えるところがこれで良いかは確認
+            if (this->pieces_[idx] == 1 && isNextDeleteCell(idx)) my_next_del_cnt++;
+            if (this->enemy_pieces_[idx] == 1 && !isNextNextDeleteCell(idx)) enemy_next_alive_cnt++;
+            if (this->pieces_[idx] == 0 && this->enemy_pieces_[idx] == 0) no_cnt++;
+        }
+
+        //評価計算
+        if (enemy_next_alive_cnt == 2 && my_next_del_cnt == 1) score -= 10;
+        if (enemy_next_alive_cnt == 2 && no_cnt == 0) score -= 1;
+
+        //斜め
+        //int my_next_del_cnt = 0, no_cnt = 0, enemy_next_alive_cnt = 0;
+        for (int i = 0; i < 3; i++){
+            int idx = 2 + i * 2;
+            //ここの次消えるところがこれで良いかは確認
+            if (this->pieces_[idx] == 1 && isNextDeleteCell(idx)) my_next_del_cnt++;
+            if (this->enemy_pieces_[idx] == 1 && !isNextNextDeleteCell(idx)) enemy_next_alive_cnt++;
+            if (this->pieces_[idx] == 0 && this->enemy_pieces_[idx] == 0) no_cnt++;
+        }
+
+        //評価計算
+            if (enemy_next_alive_cnt == 2 && my_next_del_cnt == 1) score -= 10;
+            if (enemy_next_alive_cnt == 2 && no_cnt == 0) score -= 1;
+
+
+        return score;
+
     }
 
 	// 現在のプレイヤー視点の盤面評価をする
     // 通常モードで、IDの深さが小さいときは、return 0を返す可能性があるが、考えない
 
 	int getScore() {
+        //debug
+        //消えるモードのときに、7つ配置された状態で評価していないか
+        print("getScore");
+        print("this->pieces");
+        print_vec(this->pieces_);
+        print("this->enemy_pieces");
+        print_vec(this->enemy_pieces_);
+        if (pieceCount(this->pieces_) + pieceCount(this->enemy_pieces_)  > 6) {
+            std::cerr << "Error: too many pieces!\n";
+            return 0;
+        }
+
 		if (this->isLose())return -1;
 		if (this->isDraw())return 0;
 
         //delete_modeの場合の評価
-        if (this->isDeleteMode()) return this->evaluate();
+        if (this->isDeleteMode() && isPutOnSixOX()) return this->evaluate();
 
 		return 0; 
 	}
@@ -375,10 +457,20 @@ public:
     //マスに6つ置いてあるときのみ
     bool isNextDeleteCell(int index){
         int total = this->pieceCount(this->pieces_) + this->pieceCount(this->enemy_pieces_);
-        std::cout << "index=" << index << ", total=" << total << ", MAX=" << MAX_PUT_OX << std::endl;
-        std::cout << "Next del pos: " << getNextDelMyPos() << std::endl;
+        //std::cout << "index=" << index << ", total=" << total << ", MAX=" << MAX_PUT_OX << std::endl;
+        //std::cout << "Next del pos: " << getNextDelMyPos() << std::endl;
         if (!isPutOnSixOX()) return false;
         if (index == getNextDelMyPos()) return true;
+        return false;
+    }
+
+    //次の次に消えるマスか
+    bool isNextNextDeleteCell(int index){
+        int total = this->pieceCount(this->pieces_) + this->pieceCount(this->enemy_pieces_);
+        //std::cout << "index=" << index << ", total=" << total << ", MAX=" << MAX_PUT_OX << std::endl;
+        //std::cout << "Next del pos: " << getNextDelEnemyPos() << std::endl;
+        if (!isPutOnSixOX()) return false;
+        if (index == getNextDelEnemyPos()) return true;
         return false;
     }
 
@@ -443,7 +535,7 @@ public:
 
 };
 
-//*************関数**************************************************
+//*************設定・入出力**************************************************
 
 //CUI上でのゲーム設定
 void setupGameOnCUI(GameSetup &setup) {
@@ -504,6 +596,26 @@ void displayResultOnCUI(const GameState &state){
     }
 }
 
+
+//pythonでのテストプレイでの設定
+void setupGameOnTest(const int game_mode, const int CPUstrength1, const int CPUstrength2, const int testcount, GameSetup &setup, string &outFileName) {
+    setup.game_mode = game_mode;
+    setup.player1_isCPU = true;
+    setup.player1_CPUstrength = CPUstrength1;
+    setup.player2_isCPU = true;
+    setup.player2_CPUstrength = CPUstrength2;
+    outFileName = outFilePath + "output_" + to_string(game_mode) + "_" + to_string(CPUstrength1) + "_" + to_string(CPUstrength2) + "_" + to_string(testcount) + ".csv";
+    ofstream file(outFileName, ios::trunc);
+}
+
+//pythonでのテストプレイの結果出力
+void outputResultOnTest(const GameState &state, const string &outFileName) {
+    ofstream file(outFileName, ios::app);
+    int winner = state.isDraw() ? 0 : (state.isPlayer1Win() ? 1 : 2);
+    file << "player : " << winner <<  endl;
+}
+
+
 //********CPUの行動決定アルゴリズム***********************************
 // ランダムに行動を決定する
 int randomAction(const GameState &state) {
@@ -530,7 +642,7 @@ int alphaBetaScore(GameState &state, int alpha, const int beta, const int depth,
         GameState next_state = state;
         next_state.advance(action);
         //操作記録取り消し(DELETE_MODEの場合)
-        if (state.isDeleteMode()) state.deleteCell();
+        if (next_state.isDeleteMode()) next_state.deleteCell();
         int score = -alphaBetaScore(next_state, -beta, -alpha, depth - 1, time_keeper);
         if (time_keeper.isTimeOver())return 0;
         if (score > alpha) {
@@ -549,6 +661,7 @@ int alphaBetaActionWithTimeThreshold(const GameState &state, const int depth, co
     for (const auto action : state.legalActions()) {
         GameState next_state = state;
         next_state.advance(action);
+        if (next_state.isDeleteMode()) next_state.deleteCell(); //too many pieces debug
         int score = -alphaBetaScore(next_state, -INF, -alpha, depth, time_keeper);
         if (time_keeper.isTimeOver())return 0;
         if (score > alpha) {
@@ -565,6 +678,7 @@ int iterativeDeepningAction(const GameState &state, const int64_t time_threshold
     auto time_keeper = TimeKeeper(time_threshold);
     int best_action = -1;
     for (int depth = 1;; depth++) {
+        cerr  << "IDの深さ : " << depth << endl;
         int action = alphaBetaActionWithTimeThreshold(state, depth, time_keeper);
 
         if (time_keeper.isTimeOver()) {
@@ -792,7 +906,26 @@ int mainCUI(){
 //TODO -> STEP2
 //pythonでのテスト処理
 int mainTest(int game_mode, int cpu1_strength, int cpu2_strength, int test_cnt){
+    GameSetup setup;
+    string outFileName;
+    setupGameOnTest(game_mode, cpu1_strength, cpu2_strength, test_cnt, setup, outFileName);
 
+    GameState state;
+    for (int i = 0; i < test_cnt; i++) {
+        cout << i + 1 << endl;
+
+        if (state.init(setup) != 0) return -1;
+
+        while (true) {
+            if (state.isDone()) break;
+            int action = calculateAction(state);
+            state.advance(action);
+            if (state.isDeleteMode()) state.deleteCell();
+        }
+        outputResultOnTest(state, outFileName);
+    }
+
+    return 0;
 
     return 0;
 }
@@ -815,8 +948,6 @@ int main(int argc, char *argv[]) {
 #endif
 
 
-//TODO -> STEP3
-//UI実装時に実装する
 //JavaScriptから呼び出されたときの処理
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
@@ -862,7 +993,7 @@ string JS_getNextDelMyPosOX(){
         int pos = -1;
         if (que_size == 6) pos = JS_state.getNextDelMyPos();
         if (que_size == 7) pos = JS_state.getNextDelEnemyPos();
-        return JS_state.getPutOX(pos); 
+        return JS_state.getPutOX(pos); //引数なしエラー
     }
     return ""; 
 }
