@@ -399,8 +399,8 @@
         function updateBoardAndInfo(nextDelMyPosOX) {
             
             const boardSize = Module.JS_getBoardSize();
-            board.style.gridTemplateColumns = `repeat(${boardSize}, 50px)`;
-            board.style.gridTemplateRows = `repeat(${boardSize}, 50px)`;
+            board.style.gridTemplateColumns = `repeat(${boardSize}, 84px)`;
+            board.style.gridTemplateRows = `repeat(${boardSize}, 84px)`;
             board.innerHTML = "";
 
             for (let i = 0; i < boardSize * boardSize; i++) {
