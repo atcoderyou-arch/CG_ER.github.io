@@ -1,9 +1,5 @@
-//Thanks
-//https://zenn.dev/tori_rakko/articles/a77608eda046a0
-//https://github.com/thun-c/GameSearch/blob/master/source/AlternateGame.cpp#L44
-
 //memo****************************************************//
-//oxゲームは、通常モードに加えて、oかxを消すモードも作る
+//oxゲームは、通常モードに加えて、oかxを消すモード
 //CPUの強さは、1,99 
 //1は弱い（ランダム)、99はminimaxで完全読み
 //MCTS も(deleteモードではMCTSとする？)
@@ -69,8 +65,8 @@ constexpr int CPU_WEAK = 1;
 constexpr int CPU_STRONG = 99;
 constexpr int MAX_PUT_OX = 6; //delete_mode用 最大put数
 
-//kamachimasashiをxxxxxに書き換える
-const string outFilePath = "C:\\Users\\kamachimasashi\\desktop\\game\\output\\";
+//xxxxxx部分はローカルパスの一部
+const string outFilePath = "C:\\Users\\xxxxxx\\desktop\\game\\output\\";
 
 //乱数
 std::random_device rnd;
@@ -1022,6 +1018,15 @@ string JS_getGameOverString() {
     if (JS_state.isDraw()) return "引き分け！";
     return JS_state.getWinnerName() + "の勝ち！";
 }
+/*
+v2.0.0
+const p1IsHuman = player1Type.value === "human";
+JSでconst humanWon = p1IsHuman ? p1Win : !p1Win;
+P１が人間かつp1がtrueなら、人間の勝ち。P1が人間でなくて、p1がfalseなら人間の勝ち
+とすることで、人間が勝ったが、負けたかを判定している
+*/
+bool JS_isPlayer1Win() { return JS_state.isPlayer1Win(); }
+
 
 EMSCRIPTEN_BINDINGS(myModule)
 {
@@ -1039,6 +1044,6 @@ EMSCRIPTEN_BINDINGS(myModule)
     emscripten::function("JS_advance", &JS_advance);
     emscripten::function("JS_deleteCell", &JS_deleteCell);
     emscripten::function("JS_getGameOverString", &JS_getGameOverString);
-    
+    emscripten::function("JS_isPlayer1Win", &JS_isPlayer1Win); //v2.0.0
 }
 #endif
