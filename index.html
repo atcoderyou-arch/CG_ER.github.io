@@ -1,148 +1,352 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>oxゲーム</title>
+    <title>OXゲーム - 消去＆通常バトル</title>
     <style>
+        :root {
+            --bg-top: #0f172a;
+            --bg-bottom: #1e293b;
+            --card-bg: rgba(30, 41, 59, 0.92);
+            --card-border: rgba(148, 163, 184, 0.2);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-strong: #0284c7;
+            --win: #22c55e;
+            --lose: #f43f5e;
+            --warn: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             display: flex;
             justify-content: center;
             align-items: center;
             min-height: 100vh;
             margin: 0;
-            flex-direction: column;
-            font-family: Arial, sans-serif;
+            padding: 24px 16px;
+            background: radial-gradient(circle at top, #1d4ed822, transparent 55%),
+                        linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+            color: var(--text-main);
+            font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+        }
+
+        .game-shell {
+            width: 100%;
+            max-width: 460px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 28px 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(12px);
+        }
+
+        .game-footer {
+            margin-top: 20px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+            text-align: center;
+            font-size: 0.75rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+            opacity: 0.85;
+        }
+
+        .game-title {
+            margin: 0 0 20px;
+            text-align: center;
+            font-size: 1.6rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            background: linear-gradient(90deg, #7dd3fc, #c4b5fd, #fda4af);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         #controls {
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 20px;
-            gap: 15px;
+            gap: 12px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 22px;
         }
 
         .control-group {
             display: flex;
             align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .control-group p,
+        .control-group label {
+            margin: 0;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .player-selects {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        select {
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-main);
+            background-color: #0f172a;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 10px;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        select:hover,
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+        }
+
+        #startButton {
+            margin-top: 6px;
+            width: 100%;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            color: #082f49;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(56, 189, 248, 0.3);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+
+        #startButton:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px rgba(56, 189, 248, 0.42);
+            filter: brightness(1.05);
+        }
+
+        #startButton:active {
+            transform: translateY(0);
+        }
+
+        .board-wrap {
+            display: flex;
             justify-content: center;
-            gap: 20px; /* 項目間の間隔 */
-            margin-bottom: 0px;
+            margin: 8px 0 18px;
         }
 
         #board {
             display: grid;
-            gap: 2px;
+            gap: 10px;
+            padding: 12px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.45);
         }
 
         .cell {
+            width: 84px;
+            height: 84px;
             display: flex;
             justify-content: center;
             align-items: center;
-            background-color: #f0f0f0;
-            border: 1px solid #ccc;
-            font-size: 20px;
+            background: linear-gradient(145deg, #273549, #1e293b);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 14px;
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: var(--text-main);
             cursor: pointer;
+            user-select: none;
+            box-shadow: 0 4px 0 #0f172a;
+            transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
         }
 
-        
-        .nextDeleteCell{
-            background-color: rgba(255, 165, 0, 0.5); /* オレンジ色 */
-            pointer-events: none; /* クリック不可 */
+        .cell:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+            background: linear-gradient(145deg, #334155, #1e293b);
         }
 
-
-        .putox {
-            background-color: #d0d0d0;
-            pointer-events: none; /* クリック不可 */
+        .cell:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0f172a;
         }
 
-        button, select {
-            padding: 10px 20px;
-            font-size: 14px;
-            cursor: pointer;
-            margin: 0;
+        .cell.putox {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border-color: rgba(148, 163, 184, 0.15);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+            cursor: default;
+            pointer-events: none;
+            animation: popIn 0.18s ease-out;
+        }
+
+        .cell.nextDeleteCell {
+            background: linear-gradient(145deg, rgba(245, 158, 11, 0.32), rgba(217, 119, 6, 0.2));
+            border: 1px dashed rgba(251, 191, 36, 0.85);
+            color: #fde68a;
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+            cursor: default;
+            pointer-events: none;
+            animation: pulseWarn 1.2s infinite ease-in-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.75); opacity: 0.4; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes pulseWarn {
+            0%, 100% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.2); }
+            50% { box-shadow: 0 0 18px rgba(245, 158, 11, 0.5); }
         }
 
         #info {
-            margin-top: 20px;
             text-align: center;
+            margin-bottom: 10px;
+        }
+
+        #currentPlayerString {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #7dd3fc;
+            font-size: 0.95rem;
+            font-weight: 700;
         }
 
         #gameOver {
-            color: red;
-            font-size: 20px;
+            min-height: 36px;
+            margin: 12px 0 18px;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #fde047;
+            text-shadow: 0 2px 12px rgba(250, 204, 21, 0.25);
+        }
+
+        #aiStats {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 14px 16px;
             text-align: center;
         }
 
+        #aiStats p {
+            margin: 6px 0;
+            font-size: 0.92rem;
+            color: #e2e8f0;
+        }
+
+        #aiStats strong {
+            color: var(--accent);
+        }
     </style>
 </head>
-
 <body>
-    <div id="controls">
-        <div class="control-group">
-            <label for="gameMode">ゲームモード:</label>
-            <select id="gameMode">
-                <option value="0">通常</option>
-                <option value="1">消去</option>
-            </select>
-        </div>
-        <div class="control-group">
-            <p>先手:</p>
-            <select id="player1Type">
-                <option value="human">人間</option>
-                <option value="cpu">CPU</option>
-            </select>
-            <div id="player1CpuSettings">
-                <select id="player1CpuStrength">
-                    <option value="1">よわい</option>
-                    <option value="99">つよい</option>
+    <div class="game-shell">
+        <h1 class="game-title">OX BATTLE</h1>
+
+        <div id="controls">
+            <div class="control-group">
+                <label for="gameMode">ゲームモード</label>
+                <select id="gameMode">
+                    <option value="0">通常モード</option>
+                    <option value="1">消去モード</option>
                 </select>
             </div>
-        </div>
-        <div class="control-group">
-            <p>後手:</p>
-            <select id="player2Type">
-                <option value="human">人間</option>
-                <option value="cpu">CPU</option>
-            </select>
-            <div id="player2CpuSettings">
-                <select id="player2CpuStrength">
-                    <option value="1">よわい</option>
-                    <option value="99">つよい</option>
-                </select>
+            <div class="control-group">
+                <p>先手</p>
+                <div class="player-selects">
+                    <select id="player1Type">
+                        <option value="human">人間</option>
+                        <option value="cpu">CPU</option>
+                    </select>
+                    <div id="player1CpuSettings">
+                        <select id="player1CpuStrength">
+                            <option value="1">よわい</option>
+                            <option value="99">つよい</option>
+                        </select>
+                    </div>
+                </div>
             </div>
-        </div>
-        <button id="startButton">開始</button>
-    </div>
-    <div id="board"></div>
-    <div id="info">
-        <p><span id="currentPlayerString"></span></p>
-    </div>
-    <div id="gameOver"></div>
-   
-    <!-- v2.1.0 成績表示エリア--> 
-    <div id="aiStats" style ="margin-top: 16px; text-align: center;">
-        
-        <div id="stats-mode-0" data-mode="0">
-            <p><strong>【通常モード】</strong></p>
-            <p id ="stat-0-1">AI(よわい) : 0勝 0敗 0分</p>
-            <p id ="stat-0-99">AI(つよい) : 0勝 0敗 0分</p>
+            <div class="control-group">
+                <p>後手</p>
+                <div class="player-selects">
+                    <select id="player2Type">
+                        <option value="human">人間</option>
+                        <option value="cpu">CPU</option>
+                    </select>
+                    <div id="player2CpuSettings">
+                        <select id="player2CpuStrength">
+                            <option value="1">よわい</option>
+                            <option value="99">つよい</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <button id="startButton">対戦スタート</button>
         </div>
 
-        <div id="stats-mode-1" data-mode="1" style="display: none;">
-            <p style="margin-top: 10px;">
-            <strong>【消去モード】</strong></p>
-            <p id ="stat-1-1">AI(よわい) :0勝 0敗 0分</p> 
-            <p id ="stat-1-99">AI(つよい) :0勝 0敗 0分</p>
+        <div class="board-wrap">
+            <div id="board"></div>
         </div>
+
+        <div id="info">
+            <span id="currentPlayerString"></span>
+        </div>
+
+        <div id="gameOver"></div>
+
+        <div id="aiStats">
+            <div id="stats-mode-0" data-mode="0">
+                <p><strong>【通常モード】対AI成績</strong></p>
+                <p id="stat-0-1">AI（よわい）: 0勝 0敗 0分</p>
+                <p id="stat-0-99">AI（つよい）: 0勝 0敗 0分</p>
+            </div>
+            <div id="stats-mode-1" data-mode="1" style="display: none;">
+                <p><strong>【消去モード】対AI成績</strong></p>
+                <p id="stat-1-1">AI（よわい）: 0勝 0敗 0分</p>
+                <p id="stat-1-99">AI（つよい）: 0勝 0敗 0分</p>
+            </div>
+        </div>
+
+        <footer id="gameFooter" class="game-footer"></footer>
+
     </div>
 
 
     <script src="Algorithm_JS.js"></script>
     <script>
+        const APP_VERSION = "v3.0.0"; //リリース時に変える
+        const COPYRIGHT_TEXT = "© 2026 cg_er";
+
         const board = document.getElementById("board");
         const player1Type = document.getElementById("player1Type");
         const player2Type = document.getElementById("player2Type");
@@ -301,6 +505,16 @@
             // CPUの手番に移行
             processCPUIfNeeded();
         }
+
+        function renderFooter(){
+            const footer = document.getElementById("gameFooter");
+            if (!footer) return;
+            footer.textContent = `${APP_VERSION} ・ ${COPYRIGHT_TEXT}`;
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            renderFooter();
+        });
 
 
         //localStorage 保存・読込・表示用の関数を追加
