@@ -123,10 +123,21 @@
     </div>
     <div id="gameOver"></div>
    
-    <!-- v2.0.0 成績表示エリア--> 
+    <!-- v2.1.0 成績表示エリア--> 
     <div id="aiStats" style ="margin-top: 16px; text-align: center;">
-        <p id ="statWeak">AI(よわい) : 0勝 0敗 0分</p>
-        <p id ="statStrong">AI(つよい) : 0勝 0敗 0分</p>
+        
+        <div id="stats-mode-0" data-mode="0">
+            <p><strong>【通常モード】</strong></p>
+            <p id ="stat-0-1">AI(よわい) : 0勝 0敗 0分</p>
+            <p id ="stat-0-99">AI(つよい) : 0勝 0敗 0分</p>
+        </div>
+
+        <div id="stats-mode-1" data-mode="1" style="display: none;">
+            <p style="margin-top: 10px;">
+            <strong>【消去モード】</strong></p>
+            <p id ="stat-1-1">AI(よわい) :0勝 0敗 0分</p> 
+            <p id ="stat-1-99">AI(つよい) :0勝 0敗 0分</p>
+        </div>
     </div>
 
 
@@ -153,13 +164,24 @@
         player2Type.addEventListener("change", updateCPUSettingView);
 
         function initializeGame() {
-            //const boardSize = parseInt(document.getElementById("boardSize").value);
+        
             const boardSize = 3;
             const game_mode = parseInt(document.getElementById("gameMode").value);
             const player1IsCpu = player1Type.value === "cpu" ? true : false;
             const player1CpuStrength = parseInt(document.getElementById("player1CpuStrength").value);
             const player2IsCpu = player2Type.value === "cpu" ? true : false;
             const player2CpuStrength = parseInt(document.getElementById("player2CpuStrength").value);
+
+            // 人間 vs AI のときだけ集計対象としてメタ情報を保持
+            if (!player1IsCpu && player2IsCpu) {
+                currentMatchMeta = { mode: game_mode, aiStrength: player2CpuStrength, humanIsPlayer1: true };
+            } else if (player1IsCpu && !player2IsCpu) {
+                currentMatchMeta = { mode: game_mode, aiStrength: player1CpuStrength, humanIsPlayer1: false };
+            } else {
+                currentMatchMeta = null;
+            }
+
+
 
             Module.JS_initializeGame(boardSize, game_mode, player1IsCpu, player1CpuStrength, player2IsCpu, player2CpuStrength);
             isGameActive = true;
@@ -281,33 +303,46 @@
         }
 
 
-        //v2.0.0　追加 localStorage 保存・読込・表示用の関数を追加
-        const AI_STATS_KEY = "ox_vs_ai_stats_v1";
+        //localStorage 保存・読込・表示用の関数を追加
+        const AI_STATS_KEY = "ox_vs_ai_stats_v2"; //v2.1.0 で通常・消去モードを分けるためにキーを変更
 
-        // デフォルトの成績データを作成
-        function createDefaultStats(){
+        // 対局開始時の条件を保持（対局中のセレクト変更によるズレ防止）
+        let currentMatchMeta = null;
+
+        function createEmptyWinLoss() {
+            return { wins: 0, losses: 0, draws: 0 };
+        }
+
+        function createDefaultAiStats() {
             return {
-                1 : {wins : 0, losses: 0, draws: 0}, // よわい (CPU_WEAK = 1)
-                99 : {wins : 0, losses: 0, draws: 0} //つよい (CPU_STRONG = 99)
+                0: { 1: createEmptyWinLoss(), 99: createEmptyWinLoss() }, // 通常モード
+                1: { 1: createEmptyWinLoss(), 99: createEmptyWinLoss() }  // 消去モード
             };
         }
 
+        function sanitizeCount(val) {
+            return Number.isFinite(val) && val >= 0 ? Math.floor(val) : 0;
+        }
+
+
         //AIとの対戦成績読み込み
-        function loadAiStats(){
-            const fallback = createDefaultStats();
-            try{
+        function loadAiStats() {
+            const fallback = createDefaultAiStats();
+            try {
                 const raw = localStorage.getItem(AI_STATS_KEY);
                 if (!raw) return fallback;
                 const parsed = JSON.parse(raw);
 
-                for (const strength of [1, 99]){
-                    const item = parsed?.[strength];//?.でparsedがnullやundefinedの場合にエラーを回避
-                    if (item){
-                        fallback[strength] = {
-                            wins: Number.isFinite(item.wins) && item.wins >= 0 ? Math.floor(item.wins) : 0,
-                            losses: Number.isFinite(item.losses) && item.losses >= 0 ? Math.floor(item.losses) : 0,
-                            draws: Number.isFinite(item.draws) && item.draws >= 0 ? Math.floor(item.draws) : 0
-                        };
+                for (const mode of [0, 1]) {
+                    for (const strength of [1, 99]) {
+                        const item = parsed?.[mode]?.[strength]; 
+                        if (item) {
+                            fallback[mode][strength] = {
+                                wins: sanitizeCount(item.wins),
+                                losses: sanitizeCount(item.losses),
+                                draws: sanitizeCount(item.draws)
+                            };
+                        }
                     }
                 }
                 return fallback;
@@ -326,20 +361,43 @@
             }
         }
 
-        //Aiとの対戦成績表示
-        function renderAiStats(stats = loadAiStats()){
-            const weak = stats[1];
-            const strong = stats[99];
-            const weakEl = document.getElementById("statWeak");
-            const strongEl = document.getElementById("statStrong");
+        const gameModeSelect = document.getElementById("gameMode");
 
-            if (weakEl){
-                weakEl.textContent = `AI(よわい) : ${weak.wins}勝 ${weak.losses}敗 ${weak.draws}分`;
-            }
-            if (strongEl){
-                strongEl.textContent = `AI(つよい) : ${strong.wins}勝 ${strong.losses}敗 ${strong.draws}分`;
+        //ゲームーモードを取得する。通常=0、消去=1
+        function getSelectedGameMode() {
+            const mode = parseInt(gameModeSelect?.value ?? "0", 10);
+            return mode === 1 ? 1 : 0;
+        }
+
+        //モードに応じて成績表示の切り替え
+        function updateModeStatsVisibility(selectedMode = getSelectedGameMode()) {
+            for (const mode of [0, 1]) {
+                const block = document.getElementById(`stats-mode-${mode}`);
+                if (!block) continue;
+                block.style.display = mode === selectedMode ? "block" : "none";
             }
         }
+
+        //Aiとの対戦成績表示
+        function renderAiStats(stats = loadAiStats()){
+            const selectedMode = getSelectedGameMode();
+            for (const mode of [0, 1]) {
+                for (const strength of [1, 99]) {
+                    const el = document.getElementById(`stat-${mode}-${strength}`);
+                    if (!el) continue;
+
+                    const label = strength === 1 ? "AI（よわい）" : "AI（つよい）";
+                    const { wins, losses, draws } = stats[mode][strength];
+                    el.textContent = `${label}: ${wins}勝 ${losses}敗 ${draws}分`;
+                }
+            }
+            updateModeStatsVisibility(selectedMode);
+        }
+
+        //モードに応じて成績表示の切り替え
+        gameModeSelect.addEventListener("change", () => {
+            renderAiStats(); // 現在のモードに応じて表示を更新
+        });
 
         // 現在の設定が「人間 vs AI」なら対象CPUの強さ(1 or 99)を返す。それ以外は null
         function getHumanVsAiStrength() {
@@ -359,37 +417,37 @@
         }
 
         //結果を記録する
-        function recordAiGameResult(){
-            const aiStrength = getHumanVsAiStrength();
-            if (aiStrength !== 1 && aiStrength !== 99) return; // 対戦がAIとのものではない場合は何もしない
+        function recordVsAiGameResult() {
+            if (!currentMatchMeta) return;
 
-            const overText = gameoverString.textContent;
-            const p1IsHuman = player1Type.value === "human";
-            const p1Win = Module.JS_isPlayer1Win(); 
+            const { mode, aiStrength, humanIsPlayer1 } = currentMatchMeta;
+            if ((mode !== 0 && mode !== 1) || (aiStrength !== 1 && aiStrength !== 99)) return;
 
             const stats = loadAiStats();
-            const target = stats[aiStrength];
+            const target = stats[mode][aiStrength];
+            const overText = gameoverString.textContent;
 
             if (overText.includes("引き分け")) {
-                target.draws++;
+                target.draws += 1;
             } else {
-                const humanWon = p1IsHuman ? p1Win : !p1Win;
-                if (humanWon){
-                    target.wins++;
+                const p1Win = Module.JS_isPlayer1Win();
+                const humanWon = humanIsPlayer1 ? p1Win : !p1Win;
+                if (humanWon) {
+                    target.wins += 1;
                 } else {
-                    target.losses++;
+                    target.losses += 1;
                 }
             }
+
             saveAiStats(stats);
             renderAiStats(stats);
-
         }
 
         
         function endGame() {
             isGameActive = false;
             gameoverString.textContent = Module.JS_getGameOverString();
-            recordAiGameResult(); // v2.0.0 結果を記録
+            recordVsAiGameResult();
         }
 
         startButton.addEventListener("click", () => {
